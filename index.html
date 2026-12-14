@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ТОЧКА УДАРА — Telegram Mini App</title>
+  <!-- Подключение шрифтов для выразительной игровой типографики -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Orbitron:wght@600;800;900&family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    /* =========================================================================
+       БАЗОВЫЕ ПЕРЕМЕННЫЕ И ТЕМЫ ОФОРМЛЕНИЯ (СКИНЫ)
+       ========================================================================= */
+    :root {
+      --bg-primary: #070b14;
+      --bg-secondary: #0f172a;
+      --bg-card: rgba(15, 23, 42, 0.85);
+      --border-color: rgba(56, 189, 248, 0.28);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-primary: #00f0ff;
+      --accent-secondary: #ff2a85;
+      --accent-gold: #fbbf24;
+      --danger: #ff3b3b;
+      --track-bg: rgba(15, 23, 42, 0.9);
+      --glow-primary: 0 0 18px rgba(0, 240, 255, 0.45);
+      --glow-secondary: 0 0 22px rgba(255, 42, 133, 0.45);
+      --font-display: 'Orbitron', 'Rubik', sans-serif;
+      --font-ui: 'Rubik', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    /* Тема 2: Инженерный Чертёж */
+    [data-theme="blueprint"] {
+      --bg-primary: #0b192c;
+      --bg-secondary: #102542;
+      --bg-card: rgba(13, 31, 56, 0.9);
+      --border-color: rgba(255, 255, 255, 0.32);
+      --text-main: #ffffff;
+      --text-muted: #a3c1e0;
+      --accent-primary: #ff7b00;
+      --accent-secondary: #38bdf8;
+      --accent-gold: #fde047;
+      --danger: #ef4444;
+      --track-bg: rgba(9, 21, 38, 0.95);
+      --glow-primary: 0 0 12px rgba(255, 123, 0, 0.4);
+      --glow-secondary: 0 0 14px rgba(56, 189, 248, 0.35);
+      --font-display: 'JetBrains Mono', monospace;
+    }
+
+    /* Тема 3: Ретро-сетка (Synthwave) */
+    [data-theme="retro"] {
+      --bg-primary: #140824;
+      --bg-secondary: #240b36;
+      --bg-card: rgba(34, 12, 54, 0.88);
+      --border-color: rgba(244, 114, 182, 0.35);
+      --text-main: #fff1f2;
+      --text-muted: #d8b4fe;
+      --accent-primary: #facc15;
+      --accent-secondary: #f43f5e;
+      --accent-gold: #fde047;
+      --danger: #ff1e56;
+      --track-bg: rgba(20, 7, 36, 0.92);
+      --glow-primary: 0 0 18px rgba(250, 204, 21, 0.45);
+      --glow-secondary: 0 0 22px rgba(244, 63, 94, 0.5);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #03050a;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Контейнер мобильного формата Telegram Mini App */
+    #app-shell {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      height: 100%;
+      max-height: 860px;
+      background: radial-gradient(circle at 50% 18%, var(--bg-secondary) 0%, var(--bg-primary) 75%);
+      border-left: 1px solid var(--border-color);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 16px 18px;
+      overflow: hidden;
+      transition: background 0.35s ease, box-shadow 0.3s ease;
+    }
+
+    /* Фоновая сетка для тем */
+    #app-shell::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.14;
+      background-image:
+        linear-gradient(to right, var(--border-color) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--border-color) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    /* Подсветка экрана при активации ПЕРЕГРУЗКИ */
+    #app-shell.overdrive-active {
+      box-shadow: inset 0 0 42px var(--accent-gold), 0 0 25px rgba(251, 191, 36, 0.35);
+      border-color: var(--accent-gold);
+    }
+
+    /* Анимация тряски экрана (Screen Shake) */
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-4px, 3px); }
+      40% { transform: translate(4px, -3px); }
+      60% { transform: translate(-3px, -2px); }
+      80% { transform: translate(3px, 2px); }
+    }
+    .shake {
+      animation: shake 0.22s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    /* =========================================================================
+       ВЕРХНЯЯ ПАНЕЛЬ (HUD)
+       ========================================================================= */
+    .top-bar {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      backdrop-filter: blur(8px);
+    }
+
+    .energy-pill {
+      color: var(--accent-gold);
+      cursor: pointer;
+    }
+
+    .energy-timer {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.2s ease;
+    }
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* Блок счёта и параметров раунда */
+    .stats-grid {
+      position: relative;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: 1fr 1.35fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .stat-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 8px 10px;
+      text-align: center;
+      backdrop-filter: blur(8px);
+    }
+
+    .stat-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .stat-value {
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .stat-value.score-main {
+      font-size: 24px;
+      color: var(--accent-primary);
+      text-shadow: var(--glow-primary);
+    }
+
+    .stat-value.combo-val {
+      color: var(--accent-secondary);
+    }
+
+    .stat-value.timer-low {
+      color: var(--danger);
+      animation: pulseText 0.6s infinite alternate;
+    }
+
+    @keyframes pulseText {
+      from { opacity: 1; }
+      to { opacity: 0.45; }
+    }
+
+    /* Шкала ПЕРЕГРУЗКИ (Overdrive) */
+    .overdrive-wrap {
+      position: relative;
+      z-index: 10;
+      margin-top: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 7px 10px;
+    }
+
+    .overdrive-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      margin-bottom: 5px;
+    }
+
+    .overdrive-status {
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .overdrive-active .overdrive-status {
+      color: var(--accent-gold);
+    }
+
+    .overdrive-bar-bg {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .overdrive-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary), var(--accent-gold));
+      transition: width 0.14s ease-out;
+    }
+
+    /* =========================================================================
+       ЦЕНТРАЛЬНАЯ ИГРОВАЯ АРЕНА (CANVAS)
+       ========================================================================= */
+    .arena-container {
+      position: relative;
+      z-index: 5;
+      flex: 1;
+      width: 100%;
+      margin: 10px 0;
+      border-radius: 20px;
+      background: rgba(0, 0, 0, 0.22);
+      border: 1px solid var(--border-color);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Подсказка модификатора уровня */
+    .modifier-badge {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    /* =========================================================================
+       НИЖНЯЯ КНОПКА УПРАВЛЕНИЯ
+       ========================================================================= */
+    .controls-area {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+    }
+
+    .hit-btn {
+      width: 100%;
+      height: 68px;
+      border: none;
+      border-radius: 18px;
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      color: #050811;
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      box-shadow: var(--glow-primary), 0 6px 0 rgba(0, 0, 0, 0.45);
+      transition: transform 0.06s ease, filter 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .hit-btn:active, .hit-btn.pressed {
+      transform: translateY(3px) scale(0.985);
+      filter: brightness(1.15);
+    }
+
+    /* =========================================================================
+       МОДАЛЬНЫЕ ЭКРАНЫ (СТАРТ И РЕЗУЛЬТАТ РАУНДА)
+       ========================================================================= */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      background: rgba(6, 10, 20, 0.88);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 22px 20px;
+      text-align: center;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+
+    .overlay-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .game-logo {
+      font-family: var(--font-display);
+      font-size: 30px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      line-height: 1.15;
+      background: linear-gradient(90deg, var(--accent-primary), #ffffff, var(--accent-secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+
+    .game-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+      max-width: 300px;
+      line-height: 1.4;
+    }
+
+    .card-panel {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+
+    /* Витрина скинов / тем */
+    .themes-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .theme-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 10px 6px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .theme-card.active {
+      border-color: var(--accent-primary);
+      background: rgba(255, 255, 255, 0.1);
+      box-shadow: var(--glow-primary);
+    }
+
+    .theme-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+    }
+
+    .theme-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    /* Карточка результатов */
+    .result-score {
+      font-family: var(--font-display);
+      font-size: 40px;
+      font-weight: 900;
+      color: var(--accent-primary);
+      text-shadow: var(--glow-primary);
+      margin: 4px 0;
+    }
+
+    .new-record-badge {
+      display: inline-block;
+      background: rgba(251, 191, 36, 0.18);
+      border: 1px solid var(--accent-gold);
+      color: var(--accent-gold);
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .result-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .metric-item {
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 10px;
+      padding: 8px 4px;
+    }
+
+    .metric-val {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .metric-lbl {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Кнопки действий в модалках */
+    .btn-primary {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      color: #050811;
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      box-shadow: var(--glow-primary);
+      transition: transform 0.12s ease;
+    }
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-stars {
+      width: 100%;
+      padding: 13px;
+      border: 1.5px solid var(--accent-gold);
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.22), rgba(245, 158, 11, 0.12));
+      color: var(--accent-gold);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.12s ease, background 0.2s ease;
+    }
+    .btn-stars:active {
+      transform: scale(0.97);
+    }
+    .btn-stars:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Всплывающее системное уведомление (вместо alert) */
+    .toast {
+      position: absolute;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 50;
+      background: var(--bg-secondary);
+      border: 1px solid var(--accent-gold);
+      color: var(--text-main);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body data-theme="neon">
+
+  <div id="app-shell">
+    <!-- Всплывающее уведомление -->
+    <div id="toast" class="toast">Энергия восстановлена!</div>
+
+    <!-- ВЕРХНЯЯ ПАНЕЛЬ (ЭНЕРГИЯ + ЗВУК + МЕНЮ) -->
+    <div>
+      <div class="top-bar">
+        <div id="energyBadge" class="pill energy-pill" title="Нажми для демо-пополнения энергии">
+          <span>⚡</span>
+          <span id="energyText">5/5</span>
+          <span id="energyTimer" class="energy-timer"></span>
+        </div>
+
+        <div style="display: flex; gap: 8px;">
+          <button id="soundToggleBtn" class="icon-btn" aria-label="Звук" title="Включить/выключить звук">
+            <!-- Иконка звука -->
+            <svg id="soundIconOn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg id="soundIconOff" style="display:none;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+          </button>
+
+          <button id="homeBtn" class="icon-btn" aria-label="Темы и меню" title="Выбор темы">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- ОСНОВНЫЕ ПОКАЗАТЕЛИ РАУНДА -->
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Комбо</div>
+          <div id="comboDisplay" class="stat-value combo-val">x1</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Счёт</div>
+          <div id="scoreDisplay" class="stat-value score-main">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Время</div>
+          <div id="timeDisplay" class="stat-value">45.0</div>
+        </div>
+      </div>
+
+      <!-- ШКАЛА ПЕРЕГРУЗКИ (OVERDRIVE) -->
+      <div class="overdrive-wrap">
+        <div class="overdrive-header">
+          <span>⚡ ПЕРЕГРУЗКА (x2 ОЧКИ + ЗАМЕДЛЕНИЕ)</span>
+          <span id="overdriveStatus" class="overdrive-status">0%</span>
+        </div>
+        <div class="overdrive-bar-bg">
+          <div id="overdriveFill" class="overdrive-bar-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ЦЕНТРАЛЬНАЯ ИГРОВАЯ АРЕНА -->
+    <div id="arenaContainer" class="arena-container">
+      <div id="modifierBadge" class="modifier-badge">РЕЖИМ: СТАНДАРТ</div>
+      <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <!-- КНОПКА УДАРА -->
+    <div class="controls-area">
+      <button id="hitButton" class="hit-btn">
+        <span>УДАР!</span>
+      </button>
+    </div>
+
+    <!-- =========================================================================
+         СТАРТОВЫЙ ЭКРАН
+         ========================================================================= -->
+    <div id="startScreen" class="overlay-screen">
+      <div class="pill" style="margin-bottom: 12px; color: var(--accent-gold);">
+        <span>🏆 РЕКОРД:</span>
+        <span id="startBestScore" style="font-family: var(--font-display);">0</span>
+      </div>
+
+      <h1 class="game-logo">ТОЧКА УДАРА</h1>
+      <p class="game-subtitle">
+        Останови маркер в горячей зоне. Попадай в центр для <b style="color: var(--accent-primary);">ИДЕАЛЬНО</b> и избегай красных шипов!
+      </p>
+
+      <!-- Витрина тем оформления -->
+      <div class="card-panel">
+        <div class="section-title">Витрина тем (Скины поля)</div>
+        <div class="themes-grid">
+          <div class="theme-card active" data-select-theme="neon">
+            <div class="theme-dot" style="background: linear-gradient(135deg, #00f0ff, #ff2a85); box-shadow: 0 0 10px #00f0ff;"></div>
+            <div class="theme-name">Неон</div>
+          </div>
+          <div class="theme-card" data-select-theme="blueprint">
+            <div class="theme-dot" style="background: linear-gradient(135deg, #102542, #ff7b00); border: 1.5px solid #fff;"></div>
+            <div class="theme-name">Чертёж</div>
+          </div>
+          <div class="theme-card" data-select-theme="retro">
+            <div class="theme-dot" style="background: linear-gradient(135deg, #facc15, #f43f5e); box-shadow: 0 0 10px #f43f5e;"></div>
+            <div class="theme-name">Ретро-сетка</div>
+          </div>
+        </div>
+      </div>
+
+      <button id="startGameBtn" class="btn-primary">ИГРАТЬ (⚡ 1)</button>
+    </div>
+
+    <!-- =========================================================================
+         ЭКРАН РЕЗУЛЬТАТА РАУНДА (КАРТОЧКА + ДЕМО МОНЕТИЗАЦИИ)
+         ========================================================================= -->
+    <div id="resultScreen" class="overlay-screen hidden">
+      <div class="section-title" style="margin-bottom: 4px;">РАУНД ЗАВЕРШЁН</div>
+      <div id="finalScore" class="result-score">0</div>
+      <div id="newRecordBadge" class="new-record-badge" style="display: none;">🔥 НОВЫЙ РЕКОРД!</div>
+
+      <div class="card-panel">
+        <div class="result-metrics">
+          <div class="metric-item">
+            <div id="resBestCombo" class="metric-val" style="color: var(--accent-secondary);">x1</div>
+            <div class="metric-lbl">Макс. комбо</div>
+          </div>
+          <div class="metric-item">
+            <div id="resAccuracy" class="metric-val" style="color: var(--accent-primary);">0%</div>
+            <div class="metric-lbl">Точность</div>
+          </div>
+          <div class="metric-item">
+            <div id="resBestAllTime" class="metric-val" style="color: var(--accent-gold);">0</div>
+            <div class="metric-lbl">Рекорд</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Демо-кнопка монетизации через Telegram Stars -->
+      <button id="secondChanceBtn" class="btn-stars">
+        <span>⭐ 15 — Второй шанс (+15 сек)</span>
+      </button>
+
+      <button id="restartGameBtn" class="btn-primary">СЫГРАТЬ СНОВА</button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * СИНТЕЗАТОР ЗВУКОВЫХ ЭФФЕКТОВ (WEB AUDIO API)
+     * Работает полностью автономно без внешних аудиофайлов.
+     * =========================================================================
+     */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playHit(combo = 1, isPerfect = false) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        // Повышаем высоту тона с ростом серии комбо
+        const baseFreq = isPerfect ? 520 : 340;
+        const freq = Math.min(1200, baseFreq + combo * 24);
+
+        osc.type = isPerfect ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.35, now + 0.11);
+
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+
+        // Дополнительный обертон для идеального попадания
+        if (isPerfect) {
+          const osc2 = this.ctx.createOscillator();
+          const gain2 = this.ctx.createGain();
+          osc2.type = 'sine';
+          osc2.frequency.setValueAtTime(freq * 1.5, now + 0.03);
+          gain2.gain.setValueAtTime(0.16, now + 0.03);
+          gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc2.connect(gain2);
+          gain2.connect(this.ctx.destination);
+          osc2.start(now + 0.03);
+          osc2.stop(now + 0.23);
+        }
+      }
+
+      playOverdrive() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const notes = [440, 554.37, 659.25, 880];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+          gain.gain.setValueAtTime(0.11, now + idx * 0.045);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.35);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.045);
+          osc.stop(now + idx * 0.045 + 0.36);
+        });
+      }
+
+      playMiss(isSpike = false) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = isSpike ? 'sawtooth' : 'square';
+        osc.frequency.setValueAtTime(isSpike ? 150 : 120, now);
+        osc.frequency.exponentialRampToValueAtTime(48, now + 0.22);
+
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * ОСНОВНАЯ ЛОГИКА ИГРЫ «ТОЧКА УДАРА»
+     * =========================================================================
+     */
+    const sound = new SoundEngine();
+
+    // DOM-элементы
+    const appShell = document.getElementById('app-shell');
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const arenaContainer = document.getElementById('arenaContainer');
+    const hitButton = document.getElementById('hitButton');
+
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const comboDisplay = document.getElementById('comboDisplay');
+    const timeDisplay = document.getElementById('timeDisplay');
+    const overdriveFill = document.getElementById('overdriveFill');
+    const overdriveStatus = document.getElementById('overdriveStatus');
+    const modifierBadge = document.getElementById('modifierBadge');
+
+    const startScreen = document.getElementById('startScreen');
+    const resultScreen = document.getElementById('resultScreen');
+    const startBestScore = document.getElementById('startBestScore');
+    const energyText = document.getElementById('energyText');
+    const energyTimer = document.getElementById('energyTimer');
+    const toastEl = document.getElementById('toast');
+
+    // Состояние экономики (энергия и рекорд)
+    const MAX_ENERGY = 5;
+    const ENERGY_REGEN_SEC = 30; // Быстрое демо-восстановление каждые 30 сек
+    let energy = parseInt(localStorage.getItem('tu_energy') ?? MAX_ENERGY, 10);
+    let energyRegenCountdown = ENERGY_REGEN_SEC;
+    let bestScore = parseInt(localStorage.getItem('tu_best_score') || '0', 10);
+    let currentTheme = localStorage.getItem('tu_theme') || 'neon';
+
+    // Состояние игрового раунда
+    const state = {
+      isPlaying: false,
+      score: 0,
+      combo: 1,
+      maxCombo: 1,
+      hits: 0,
+      totalTaps: 0,
+      timeLeft: 45.0,
+      secondChanceUsed: false,
+
+      // Перегрузка (Overdrive)
+      overdriveCharge: 0, // 0..100
+      overdriveActive: false,
+      overdriveTimer: 0,
+
+      // Координаты на дорожке (нормализованы от 0.0 до 1.0)
+      markerPos: 0.1,
+      markerDir: 1,
+      markerSpeed: 0.72, // единиц трека в секунду
+
+      hotZoneStart: 0.38,
+      hotZoneWidth: 0.24,
+      perfectWidth: 0.065,
+
+      // Опасный сегмент (Шипы)
+      spikeActive: false,
+      spikeStart: 0.72,
+      spikeWidth: 0.11,
+
+      // Модификатор «Слепая зона»
+      blindZoneActive: false,
+      blindStart: 0.42,
+      blindWidth: 0.18,
+
+      // Визуальные эффекты (частицы и всплывающий текст)
+      particles: [],
+      floatingTexts: [],
+      pulseRing: 0
+    };
+
+    let lastTimestamp = 0;
+    let toastTimeout = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    // Применение темы оформления
+    function applyTheme(themeName) {
+      currentTheme = themeName;
+      document.body.setAttribute('data-theme', themeName);
+      localStorage.setItem('tu_theme', themeName);
+      document.querySelectorAll('.theme-card').forEach(card => {
+        card.classList.toggle('active', card.dataset.selectTheme === themeName);
+      });
+    }
+
+    // Получение актуальных CSS-цветов для отрисовки на Canvas
+    function getThemeColors() {
+      const styles = getComputedStyle(document.body);
+      return {
+        primary: styles.getPropertyValue('--accent-primary').trim() || '#00f0ff',
+        secondary: styles.getPropertyValue('--accent-secondary').trim() || '#ff2a85',
+        gold: styles.getPropertyValue('--accent-gold').trim() || '#fbbf24',
+        danger: styles.getPropertyValue('--danger').trim() || '#ff3b3b',
+        trackBg: styles.getPropertyValue('--track-bg').trim() || '#0f172a',
+        textMain: styles.getPropertyValue('--text-main').trim() || '#ffffff',
+        textMuted: styles.getPropertyValue('--text-muted').trim() || '#94a3b8'
+      };
+    }
+
+    // Адаптация размеров Canvas под контейнер с учётом Retina/DPR
+    function resizeCanvas() {
+      const rect = arenaContainer.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // Генерация новой позиции целевой зоны, шипов и модификаторов сложности
+    function randomizeZones() {
+      // Сужаем горячую зону по мере роста комбо
+      const shrink = Math.min(0.11, (state.combo - 1) * 0.008);
+      state.hotZoneWidth = Math.max(0.12, 0.24 - shrink);
+      state.perfectWidth = Math.max(0.036, state.hotZoneWidth * 0.28);
+
+      // Случайное положение горячей зоны с отступами от краёв трека
+      const margin = 0.06;
+      const maxStart = 1 - margin - state.hotZoneWidth;
+      state.hotZoneStart = margin + Math.random() * (maxStart - margin);
+
+      // Шипы появляются начиная с комбо >= 3
+      if (state.combo >= 3) {
+        state.spikeActive = true;
+        state.spikeWidth = Math.min(0.14, 0.08 + state.combo * 0.004);
+        // Ставим шип так, чтобы он не перекрывал горячую зону
+        const placeBefore = state.hotZoneStart > 0.35;
+        if (placeBefore) {
+          state.spikeStart = Math.max(0.04, state.hotZoneStart - state.spikeWidth - 0.05);
+        } else {
+          state.spikeStart = Math.min(0.96 - state.spikeWidth, state.hotZoneStart + state.hotZoneWidth + 0.05);
+        }
+      } else {
+        state.spikeActive = false;
+      }
+
+      // Модификатор «Слепая зона» активируется при комбо >= 7
+      if (state.combo >= 7) {
+        state.blindZoneActive = true;
+        state.blindWidth = 0.22;
+        state.blindStart = Math.max(0.1, Math.min(0.68, state.hotZoneStart - 0.04));
+        modifierBadge.textContent = 'МОДИФИКАТОР: СЛЕПАЯ ЗОНА';
+        modifierBadge.style.color = 'var(--accent-secondary)';
+      } else if (state.combo >= 3) {
+        state.blindZoneActive = false;
+        modifierBadge.textContent = 'ОПАСНОСТЬ: КРАСНЫЕ ШИПЫ';
+        modifierBadge.style.color = 'var(--danger)';
+      } else {
+        state.blindZoneActive = false;
+        modifierBadge.textContent = 'РЕЖИМ: СТАНДАРТ';
+        modifierBadge.style.color = 'var(--text-muted)';
+      }
+    }
+
+    // Спавн частиц при ударе
+    function spawnParticles(x, y, color, count = 18) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 70 + Math.random() * 190;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 1.0,
+          decay: 1.8 + Math.random() * 1.2,
+          size: 2.5 + Math.random() * 3.5,
+          color
+        });
+      }
+    }
+
+    // Всплывающий текст обратной связи на Canvas
+    function spawnFloatingText(x, y, text, color) {
+      state.floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        life: 1.0
+      });
+    }
+
+    function triggerScreenShake() {
+      appShell.classList.remove('shake');
+      void appShell.offsetWidth; // Перезапуск CSS-анимации
+      appShell.classList.add('shake');
+    }
+
+    // Обработка нажатия «УДАР!»
+    function handleStrike() {
+      if (!state.isPlaying) return;
+
+      state.totalTaps++;
+      const colors = getThemeColors();
+
+      // Координаты маркера на экране для спецэффектов
+      const rect = arenaContainer.getBoundingClientRect();
+      const trackPad = 34;
+      const trackW = rect.width - trackPad * 2;
+      const hitX = trackPad + state.markerPos * trackW;
+      const hitY = rect.height * 0.52;
+
+      const hotEnd = state.hotZoneStart + state.hotZoneWidth;
+      const hotCenter = state.hotZoneStart + state.hotZoneWidth / 2;
+      const distFromCenter = Math.abs(state.markerPos - hotCenter);
+
+      // Проверка попадания в шип
+      const hitSpike = state.spikeActive &&
+        state.markerPos >= state.spikeStart &&
+        state.markerPos <= state.spikeStart + state.spikeWidth;
+
+      // Проверка попадания в горячую зону (с небольшим допуском на радиус маркера)
+      const tolerance = 0.014;
+      const inHotZone = state.markerPos >= (state.hotZoneStart - tolerance) &&
+                        state.markerPos <= (hotEnd + tolerance);
+
+      if (hitSpike) {
+        // Попадание в ШИП
+        state.combo = 1;
+        state.timeLeft = Math.max(0, state.timeLeft - 2.0);
+        state.overdriveCharge = Math.max(0, state.overdriveCharge - 25);
+        sound.playMiss(true);
+        triggerScreenShake();
+        spawnParticles(hitX, hitY, colors.danger, 22);
+        spawnFloatingText(hitX, hitY - 26, 'ШИП! -2.0с', colors.danger);
+        randomizeZones();
+      } else if (inHotZone) {
+        // Успешное попадание
+        state.hits++;
+        const isPerfect = distFromCenter <= state.perfectWidth / 2;
+        const overdriveMult = state.overdriveActive ? 2 : 1;
+        const basePoints = isPerfect ? 200 : 100;
+        const earned = basePoints * state.combo * overdriveMult;
+
+        state.score += earned;
+        state.combo++;
+        if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+
+        // Ускоряем маркер с каждым попаданием
+        state.markerSpeed = Math.min(1.65, 0.72 + (state.combo - 1) * 0.045);
+
+        // Зарядка шкалы ПЕРЕГРУЗКИ
+        if (!state.overdriveActive) {
+          state.overdriveCharge = Math.min(100, state.overdriveCharge + (isPerfect ? 28 : 16));
+          if (state.overdriveCharge >= 100) {
+            activateOverdrive();
+          }
+        }
+
+        sound.playHit(state.combo, isPerfect);
+        triggerScreenShake();
+        state.pulseRing = 1.0;
+
+        const label = isPerfect ? `ИДЕАЛЬНО +${earned}` : `ТОЧНО +${earned}`;
+        const fxColor = isPerfect ? colors.gold : colors.primary;
+        spawnParticles(hitX, hitY, fxColor, isPerfect ? 26 : 16);
+        spawnFloatingText(hitX, hitY - 26, label, fxColor);
+
+        randomizeZones();
+      } else {
+        // Промах мимо зоны
+        state.combo = 1;
+        state.markerSpeed = 0.72;
+        sound.playMiss(false);
+        triggerScreenShake();
+        spawnParticles(hitX, hitY, colors.textMuted, 10);
+        spawnFloatingText(hitX, hitY - 26, 'МИМО!', colors.textMuted);
+        randomizeZones();
+      }
+
+      updateHUD();
+    }
+
+    function activateOverdrive() {
+      state.overdriveActive = true;
+      state.overdriveTimer = 4.0;
+      appShell.classList.add('overdrive-active');
+      sound.playOverdrive();
+      showToast('⚡ ПЕРЕГРУЗКА АКТИВНА! x2 ОЧКИ');
+    }
+
+    function deactivateOverdrive() {
+      state.overdriveActive = false;
+      state.overdriveCharge = 0;
+      appShell.classList.remove('overdrive-active');
+    }
+
+    // Обновление верхнего интерфейса
+    function updateHUD() {
+      scoreDisplay.textContent = state.score.toLocaleString('ru-RU');
+      comboDisplay.textContent = `x${state.combo}`;
+      timeDisplay.textContent = state.timeLeft.toFixed(1);
+      timeDisplay.classList.toggle('timer-low', state.timeLeft <= 7.0 && state.isPlaying);
+
+      const chargePct = state.overdriveActive
+        ? Math.round((state.overdriveTimer / 4.0) * 100)
+        : Math.round(state.overdriveCharge);
+      overdriveFill.style.width = `${chargePct}%`;
+      overdriveStatus.textContent = state.overdriveActive
+        ? `${state.overdriveTimer.toFixed(1)}с`
+        : `${chargePct}%`;
+
+      energyText.textContent = `${energy}/${MAX_ENERGY}`;
+      startBestScore.textContent = bestScore.toLocaleString('ru-RU');
+    }
+
+    // Запуск нового раунда
+    function startGame() {
+      if (energy <= 0) {
+        energy = MAX_ENERGY; // Демо-автопополнение при нажатии
+        showToast('⚡ Демо-бонус: энергия восстановлена!');
+      }
+
+      energy = Math.max(0, energy - 1);
+      localStorage.setItem('tu_energy', energy);
+
+      sound.init();
+      state.isPlaying = true;
+      state.score = 0;
+      state.combo = 1;
+      state.maxCombo = 1;
+      state.hits = 0;
+      state.totalTaps = 0;
+      state.timeLeft = 45.0;
+      state.secondChanceUsed = false;
+      state.markerPos = 0.08;
+      state.markerDir = 1;
+      state.markerSpeed = 0.72;
+      state.particles = [];
+      state.floatingTexts = [];
+      deactivateOverdrive();
+      randomizeZones();
+
+      startScreen.classList.add('hidden');
+      resultScreen.classList.add('hidden');
+      resizeCanvas();
+      updateHUD();
+    }
+
+    // Завершение раунда и показ карточки результатов
+    function endGame() {
+      state.isPlaying = false;
+      deactivateOverdrive();
+
+      let isNewRecord = false;
+      if (state.score > bestScore) {
+        bestScore = state.score;
+        localStorage.setItem('tu_best_score', bestScore);
+        isNewRecord = true;
+      }
+
+      const accuracy = state.totalTaps > 0
+        ? Math.round((state.hits / state.totalTaps) * 100)
+        : 0;
+
+      document.getElementById('finalScore').textContent = state.score.toLocaleString('ru-RU');
+      document.getElementById('resBestCombo').textContent = `x${state.maxCombo}`;
+      document.getElementById('resAccuracy').textContent = `${accuracy}%`;
+      document.getElementById('resBestAllTime').textContent = bestScore.toLocaleString('ru-RU');
+      document.getElementById('newRecordBadge').style.display = isNewRecord ? 'inline-block' : 'none';
+
+      const secondChanceBtn = document.getElementById('secondChanceBtn');
+      secondChanceBtn.disabled = state.secondChanceUsed;
+      secondChanceBtn.innerHTML = state.secondChanceUsed
+        ? '<span>Второй шанс уже использован</span>'
+        : '<span>⭐ 15 — Второй шанс (+15 сек)</span>';
+
+      updateHUD();
+      resultScreen.classList.remove('hidden');
+    }
+
+    // Демо-механика «Второй шанс» за Telegram Stars
+    function useSecondChance() {
+      if (state.secondChanceUsed) return;
+      state.secondChanceUsed = true;
+      state.timeLeft = 15.0;
+      state.isPlaying = true;
+      resultScreen.classList.add('hidden');
+      sound.playOverdrive();
+      showToast('⭐ Второй шанс активирован! +15 секунд');
+      updateHUD();
+    }
+
+    /**
+     * =========================================================================
+     * ИГРОВОЙ ЦИКЛ И ОТРИСОВКА НА CANVAS
+     * =========================================================================
+     */
+    function update(dt) {
+      if (state.isPlaying) {
+        // Таймер раунда
+        state.timeLeft -= dt;
+        if (state.timeLeft <= 0) {
+          state.timeLeft = 0;
+          updateHUD();
+          endGame();
+          return;
+        }
+
+        // Таймер перегрузки
+        if (state.overdriveActive) {
+          state.overdriveTimer -= dt;
+          if (state.overdriveTimer <= 0) {
+            deactivateOverdrive();
+          }
+        }
+
+        // Движение маркера вдоль дорожки (в режиме Перегрузки замедляется на 35%)
+        const effectiveSpeed = state.overdriveActive
+          ? state.markerSpeed * 0.65
+          : state.markerSpeed;
+
+        state.markerPos += state.markerDir * effectiveSpeed * dt;
+        if (state.markerPos >= 1) {
+          state.markerPos = 1;
+          state.markerDir = -1;
+        } else if (state.markerPos <= 0) {
+          state.markerPos = 0;
+          state.markerDir = 1;
+        }
+
+        updateHUD();
+      }
+
+      // Обновление пульсации кольца
+      if (state.pulseRing > 0) {
+        state.pulseRing = Math.max(0, state.pulseRing - dt * 2.5);
+      }
+
+      // Обновление частиц
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= p.decay * dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+
+      // Обновление всплывающих надписей
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y -= 48 * dt;
+        ft.life -= 1.25 * dt;
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+      }
+    }
+
+    function draw() {
+      const rect = arenaContainer.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      const colors = getThemeColors();
+
+      ctx.clearRect(0, 0, w, h);
+
+      const trackPad = 34;
+      const trackW = w - trackPad * 2;
+      const trackH = 26;
+      const centerY = h * 0.52;
+      const trackY = centerY - trackH / 2;
+
+      // 1. Декоративная шкала делений над и под дорожкой
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 20; i++) {
+        const tickX = trackPad + (trackW * i) / 20;
+        const tickLen = i % 5 === 0 ? 10 : 5;
+        ctx.beginPath();
+        ctx.moveTo(tickX, trackY - 8);
+        ctx.lineTo(tickX, trackY - 8 - tickLen);
+        ctx.moveTo(tickX, trackY + trackH + 8);
+        ctx.lineTo(tickX, trackY + trackH + 8 + tickLen);
+        ctx.stroke();
+      }
+
+      // 2. Основа игровой дорожки
+      ctx.fillStyle = colors.trackBg;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, trackPad, trackY, trackW, trackH, 13);
+      ctx.fill();
+      ctx.stroke();
+
+      // 3. Опасная зона (ШИПЫ)
+      if (state.spikeActive) {
+        const sx = trackPad + state.spikeStart * trackW;
+        const sw = state.spikeWidth * trackW;
+        ctx.fillStyle = colors.danger;
+        ctx.shadowColor = colors.danger;
+        ctx.shadowBlur = 12;
+        roundRect(ctx, sx, trackY + 2, sw, trackH - 4, 6);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Зубчики шипов сверху
+        ctx.fillStyle = colors.danger;
+        const teeth = Math.max(3, Math.floor(sw / 8));
+        const toothW = sw / teeth;
+        for (let t = 0; t < teeth; t++) {
+          ctx.beginPath();
+          ctx.moveTo(sx + t * toothW, trackY);
+          ctx.lineTo(sx + (t + 0.5) * toothW, trackY - 7);
+          ctx.lineTo(sx + (t + 1) * toothW, trackY);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      // 4. Горячая зона (Hot Zone)
+      const hx = trackPad + state.hotZoneStart * trackW;
+      const hw = state.hotZoneWidth * trackW;
+
+      ctx.fillStyle = colors.primary;
+      ctx.globalAlpha = 0.34;
+      roundRect(ctx, hx, trackY + 2, hw, trackH - 4, 8);
+      ctx.fill();
+      ctx.globalAlpha = 1.0;
+
+      ctx.strokeStyle = colors.primary;
+      ctx.lineWidth = 2;
+      roundRect(ctx, hx, trackY + 2, hw, trackH - 4, 8);
+      ctx.stroke();
+
+      // 5. Идеальная микро-зона в центре горячей зоны
+      const pw = state.perfectWidth * trackW;
+      const px = hx + (hw - pw) / 2;
+      ctx.fillStyle = colors.gold;
+      ctx.shadowColor = colors.gold;
+      ctx.shadowBlur = 14;
+      roundRect(ctx, px, trackY + 1, pw, trackH - 2, 4);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // 6. Модификатор «Слепая зона» (затемняющий экран поверх участка трека)
+      if (state.blindZoneActive) {
+        const bx = trackPad + state.blindStart * trackW;
+        const bw = state.blindWidth * trackW;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        ctx.strokeStyle = colors.secondary;
+        ctx.setLineDash([4, 4]);
+        roundRect(ctx, bx, trackY - 6, bw, trackH + 12, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // 7. Движущийся светящийся маркер
+      const markerX = trackPad + state.markerPos * trackW;
+      const inBlind = state.blindZoneActive &&
+        state.markerPos >= state.blindStart &&
+        state.markerPos <= state.blindStart + state.blindWidth;
+
+      ctx.save();
+      ctx.globalAlpha = inBlind ? 0.16 : 1.0;
+
+      // Вертикальный луч маркера
+      ctx.strokeStyle = state.overdriveActive ? colors.gold : '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.shadowColor = state.overdriveActive ? colors.gold : colors.primary;
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      ctx.moveTo(markerX, trackY - 14);
+      ctx.lineTo(markerX, trackY + trackH + 14);
+      ctx.stroke();
+
+      // Центральный ромб/кружок маркера
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(markerX, centerY, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 8. Ударная волна при попадании
+      if (state.pulseRing > 0) {
+        ctx.save();
+        ctx.strokeStyle = colors.primary;
+        ctx.globalAlpha = state.pulseRing * 0.6;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(markerX, centerY, (1 - state.pulseRing) * 75 + 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 9. Частицы
+      state.particles.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // 10. Всплывающие надписи результата удара
+      state.floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.fillStyle = ft.color;
+        ctx.font = '800 16px "Rubik", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+        ctx.shadowBlur = 6;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      });
+    }
+
+    // Вспомогательная функция скруглённого прямоугольника на Canvas
+    function roundRect(context, x, y, width, height, radius) {
+      context.beginPath();
+      context.moveTo(x + radius, y);
+      context.lineTo(x + width - radius, y);
+      context.quadraticCurveTo(x + width, y, x + width, y + radius);
+      context.lineTo(x + width, y + height - radius);
+      context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      context.lineTo(x + radius, y + height);
+      context.quadraticCurveTo(x, y + height, x, y + height - radius);
+      context.lineTo(x, y + radius);
+      context.quadraticCurveTo(x, y, x + radius, y);
+      context.closePath();
+    }
+
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    /**
+     * =========================================================================
+     * ОБРАБОТЧИКИ СОБЫТИЙ (TOUCH / POINTER / КЛАВИАТУРА)
+     * =========================================================================
+     */
+    // Мгновенный отклик на нажатие кнопки «УДАР!» и игровой арены
+    function onStrikeInput(e) {
+      e.preventDefault();
+      hitButton.classList.add('pressed');
+      setTimeout(() => hitButton.classList.remove('pressed'), 90);
+      handleStrike();
+    }
+
+    hitButton.addEventListener('pointerdown', onStrikeInput);
+    arenaContainer.addEventListener('pointerdown', onStrikeInput);
+
+    // Поддержка клавиши Пробел / Стрелка вниз для десктопа
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && state.isPlaying && !e.repeat) {
+        e.preventDefault();
+        onStrikeInput(e);
+      }
+    });
+
+    // Переключение тем оформления
+    document.querySelectorAll('.theme-card').forEach(card => {
+      card.addEventListener('click', () => {
+        applyTheme(card.dataset.selectTheme);
+        sound.playHit(2, false);
+      });
+    });
+
+    // Кнопки навигации
+    document.getElementById('startGameBtn').addEventListener('click', startGame);
+    document.getElementById('restartGameBtn').addEventListener('click', startGame);
+    document.getElementById('secondChanceBtn').addEventListener('click', useSecondChance);
+
+    document.getElementById('homeBtn').addEventListener('click', () => {
+      state.isPlaying = false;
+      deactivateOverdrive();
+      resultScreen.classList.add('hidden');
+      startScreen.classList.remove('hidden');
+      updateHUD();
+    });
+
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      sound.enabled = !sound.enabled;
+      document.getElementById('soundIconOn').style.display = sound.enabled ? 'block' : 'none';
+      document.getElementById('soundIconOff').style.display = sound.enabled ? 'none' : 'block';
+      if (sound.enabled) sound.playHit(1, false);
+    });
+
+    // Демо-восстановление энергии по клику на индикатор
+    document.getElementById('energyBadge').addEventListener('click', () => {
+      if (energy < MAX_ENERGY) {
+        energy = MAX_ENERGY;
+        localStorage.setItem('tu_energy', energy);
+        updateHUD();
+        showToast('⚡ Энергия пополнена (демо)!');
+      } else {
+        showToast('⚡ У тебя максимум энергии!');
+      }
+    });
+
+    // Фоновый таймер восстановления энергии
+    setInterval(() => {
+      if (energy < MAX_ENERGY) {
+        energyRegenCountdown--;
+        if (energyRegenCountdown <= 0) {
+          energy++;
+          energyRegenCountdown = ENERGY_REGEN_SEC;
+          localStorage.setItem('tu_energy', energy);
+        }
+        energyTimer.textContent = `(+1 через ${energyRegenCountdown}с)`;
+      } else {
+        energyRegenCountdown = ENERGY_REGEN_SEC;
+        energyTimer.textContent = '';
+      }
+      energyText.textContent = `${energy}/${MAX_ENERGY}`;
+    }, 1000);
+
+    // Инициализация при загрузке окна
+    window.onload = function () {
+      applyTheme(currentTheme);
+      resizeCanvas();
+      updateHUD();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
